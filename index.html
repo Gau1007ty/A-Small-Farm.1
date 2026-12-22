@@ -36,7 +36,7 @@ button[aria-pressed=true]{background:#e3b23c;color:#222}
 <main>
 <div class="row"><button id="home2">🏠 메뉴</button></div>
 <div class="row"><b id="gold"></b><span id="info"></span></div>
-<div class="row"><select id="srv" aria-label="서버"><option value="1">1번 서버</option><option value="2">2번 서버</option><option value="3">3번 서버</option><option value="plaza">광장</option></select><button id="mopen">🤝 거래소</button><button id="expand"></button><button id="place" hidden>🏠 여기에 집 놓기</button><button id="grass">🌿 잔디로 바꾸기</button></div>
+<div class="row"><select id="srv" aria-label="서버"><option value="1">1번 서버</option><option value="2">2번 서버</option><option value="3">3번 서버</option><option value="plaza">광장</option></select><button id="mopen" hidden>🤝 거래소</button><button id="expand"></button><button id="place" hidden>🏠 여기에 집 놓기</button><button id="grass">🌿 잔디로 바꾸기</button></div>
 <canvas id="c" width="640" height="448"></canvas>
 <div class="row" id="seeds"></div>
 <div class="row" id="shop" hidden></div>
@@ -48,6 +48,7 @@ button[aria-pressed=true]{background:#e3b23c;color:#222}
 <div id="log">접속 확인 중…</div>
 <div class="row"><input id="nick" size="6" maxlength="8" placeholder="닉네임"><input id="msg" maxlength="60" placeholder="메시지"><button id="send" disabled>보내기</button></div>
 </main>
+<script>window.fbLobby=new Promise(r=>{window._fb=r});setTimeout(()=>window._fb(null),6000)</script>
 <script>
 const $=i=>document.getElementById(i),x2=$('c').getContext('2d'),T=32;
 const map=["ffffffffffffffffffff","f..................f","f..................f","f..ssssss....www...f","f..ssssss...wwwww..f","f..ssssss...wwwww..f","f..ssssss....www...f","f..................f","f..................f","f......ssssssss....f","f......ssssssss....f","f..................f","f..................f","ffffffffffffffffffff"];
@@ -325,6 +326,20 @@ function market(){
   if(!sales.length){const e=document.createElement('span');e.textContent='아직 다른 사람이 파는 물건이 없어요';$('list').append(e)}
 }
 setInterval(market,500);
+let known=null;
+setInterval(()=>{
+  if(!room)return;
+  const cur=new Map();
+  for(const q of room.peers())if(!q.sameTab)cur.set(q.peer,q.presence&&q.presence.n!=null?name(q.presence.n):null);
+  if(!known){known=new Map([...cur].map(([id,n])=>[id,{n,said:true}]));return}
+  for(const [id,n] of cur){
+    const k=known.get(id);
+    if(!k)known.set(id,{n,said:false});
+    const e=known.get(id);if(n)e.n=n;
+    if(!e.said&&e.n){e.said=true;line(e.n+' 플레이어가 게임에 입장했습니다.')}
+  }
+  for(const [id,e] of [...known])if(!cur.has(id)){known.delete(id);if(e.n)line(e.n+' 플레이어가 게임을 나갔습니다.')}
+},700);
 $('mopen').onclick=()=>{$('mopen').blur();$('shop').hidden=true;$('market').hidden=false;sig='';stop();say('');market()};
 $('mclose').onclick=()=>$('market').hidden=true;
 $('sell').onclick=()=>{
@@ -337,7 +352,7 @@ $('sell').onclick=()=>{
 $('unsell').onclick=()=>{mySale=null;say('판매를 취소했어요');market()};
 async function join(n){
   $('srv').disabled=true;$('send').disabled=true;
-  const old=room;room=null;plaza=n==='plaza';p.x=320;p.y=plaza?300:260;resize();mySale=null;for(const k in talk)delete talk[k];
+  const old=room;room=null;known=null;plaza=n==='plaza';p.x=320;p.y=plaza?300:260;resize();mySale=null;for(const k in talk)delete talk[k];
   try{
     if(old)await old.leave();
     const g=await lobby.join('farm-'+n);
@@ -351,11 +366,66 @@ async function join(n){
 $('srv').onchange=()=>{$('srv').blur();join($('srv').value)};
 setInterval(()=>{if(dev&&room)room.emit('dev',1).catch(()=>{})},2000);
 (async()=>{
-  lobby=window.claude?await claude.use('room'):null;
+  lobby=await window.fbLobby;
   $('log').textContent='';
-  if(!lobby){$('srv').disabled=true;return line('지금은 혼자 플레이 중이라 채팅과 거래를 쓸 수 없어요.')}
+  if(!lobby){$('srv').disabled=true;return line('채팅 서버에 연결하지 못해 혼자 플레이 중이에요.')}
   join($('srv').value);
 })();
+</script>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getDatabase,ref,onValue,onChildAdded,push,set,remove,onDisconnect,query,orderByKey,startAfter} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+const cfg={
+  apiKey:"AIzaSyClybWybhsLr8wXyfhdeJauoo5aFv8W-Us",
+  authDomain:"game1-a9920.firebaseapp.com",
+  databaseURL:"https://game1-a9920-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"game1-a9920",
+  appId:"1:284348473149:web:a3e44cde89f46205e92f54"
+};
+try{
+  const app=initializeApp(cfg),auth=getAuth(app),db=getDatabase(app);
+  const uid=(await signInAnonymously(auth)).user.uid;
+  window._fb({
+    async join(name){
+      const pres=ref(db,'presence/'+name),me=ref(db,'presence/'+name+'/'+uid),chat=ref(db,'chat/'+name);
+      const chatHandlers=[],unsubs=[];
+      let peers=[],data={},last=0,timer=0,dirty=false,closed=false;
+      unsubs.push(onValue(pres,s=>{
+        const v=s.val()||{};
+        peers=Object.entries(v).map(([id,p])=>({peer:id,sameTab:id===uid,presence:p||{},updatedAt:0}));
+      }));
+      const k0=push(chat).key;
+      unsubs.push(onChildAdded(query(chat,orderByKey(),startAfter(k0)),s=>{
+        const v=s.val()||{};
+        for(const f of chatHandlers)f({peer:String(v.u||''),sameTab:v.u===uid,data:{t:v.t,n:v.n}});
+      }));
+      onDisconnect(me).remove();
+      const flush=()=>{
+        timer=0;if(closed||!dirty||typeof data.n!=='string')return;
+        dirty=false;last=Date.now();
+        try{set(me,data).catch(()=>{})}catch(e){}
+      };
+      return {
+        peers:()=>peers,
+        presence(p){
+          data={...data,...p};
+          for(const k of Object.keys(data)){const v=data[k];if(v==null||(typeof v==='number'&&!isFinite(v)))delete data[k]}
+          dirty=true;
+          if(!timer)timer=setTimeout(flush,Math.max(0,250-(Date.now()-last)));
+          return Promise.resolve();
+        },
+        emit(topic,d){
+          if(topic!=='chat')return Promise.resolve();
+          return set(push(chat),{n:String(d.n).slice(0,8),t:String(d.t).slice(0,60),ts:Date.now(),u:uid});
+        },
+        on(topic,f){if(topic==='chat')chatHandlers.push(f)},
+        async leave(){closed=true;clearTimeout(timer);unsubs.forEach(u=>u());await remove(me).catch(()=>{})}
+      };
+    }
+  });
+}catch(e){console.error(e);window._fb(null)}
 </script>
 </body>
 </html>
