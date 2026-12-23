@@ -20,7 +20,7 @@ button[aria-pressed=true]{background:#e3b23c;color:#222}
 #act{margin-left:auto;height:90px;min-width:110px;font-weight:700}
 [hidden]{display:none!important}
 #list{display:flex;flex-direction:column;gap:6px}select{font:inherit;padding:8px;border-radius:8px}
-#shop,#market,#updates{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,80vw);max-height:80%;overflow:auto;flex-direction:column;align-items:stretch;gap:10px;margin:0;padding:16px;background:var(--card);border:4px solid #6b4a2b;border-radius:14px;box-shadow:0 0 0 100vmax #0008;text-align:center}
+#shop,#market,#updates,#dex{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,80vw);max-height:80%;overflow:auto;flex-direction:column;align-items:stretch;gap:10px;margin:0;padding:16px;background:var(--card);border:4px solid #6b4a2b;border-radius:14px;box-shadow:0 0 0 100vmax #0008;text-align:center}
 #intro{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}.menu{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(280px,90vw)}.menu button{width:100%}#view{width:160px;background:#83c056}
 #log{height:90px;overflow:auto;background:var(--card);border-radius:8px;padding:6px;font-size:.9rem}
 #msg{flex:1;min-width:0}
@@ -31,17 +31,18 @@ button[aria-pressed=true]{background:#e3b23c;color:#222}
 <h1>🌱 작은 농장</h1>
 <div class="menu" id="home"><button id="play">▶ 플레이</button><button id="deco">👒 꾸미기</button><button id="opt">⚙ 설정</button></div>
 <div class="menu" id="wardrobe" hidden><canvas id="view" width="48" height="56"></canvas><button id="l0"></button><button id="l1"></button><button id="l2"></button><button class="back">← 뒤로</button></div>
-<div class="menu" id="settings" hidden><input id="nick2" maxlength="8" placeholder="닉네임"><label>🔊 소리 크기 <b id="volnum"></b> <input id="vol" type="range" min="0" max="100" style="width:100%"></label><button id="mute"></button><button id="zoomopt"></button><button id="padopt"></button><button id="titleopt"></button><span id="myid" style="font-size:.75rem;word-break:break-all"></span><button id="reset">게임 처음부터 하기</button><button class="back">← 뒤로</button></div>
+<div class="menu" id="settings" hidden><input id="nick2" maxlength="8" placeholder="닉네임"><label>🔊 소리 크기 <b id="volnum"></b> <input id="vol" type="range" min="0" max="100" style="width:100%"></label><button id="mute"></button><button id="zoomopt"></button><button id="padopt"></button><button id="titleopt"></button><span id="devstat" style="font-size:.8rem"></span><span id="myid" style="font-size:.75rem;word-break:break-all"></span><button id="reset">게임 처음부터 하기</button><button class="back">← 뒤로</button></div>
 </div>
 <main>
-<div class="row"><button id="home2">🏠 메뉴</button><button id="set2">⚙ 설정</button><button id="upd2" hidden>📰 업데이트</button><span id="online"></span></div>
+<div class="row"><button id="home2">🏠 메뉴</button><button id="set2">⚙ 설정</button><button id="dexbtn">📖 도감</button><button id="upd2" hidden>📰 업데이트</button><span id="online"></span></div>
 <div class="row"><b id="gold"></b><span id="info"></span></div>
-<div class="row"><select id="srv" aria-label="서버"><option value="1">1번 서버</option><option value="2">2번 서버</option><option value="3">3번 서버</option><option value="plaza">광장</option></select><button id="mopen" hidden>🤝 거래소</button><button id="expand"></button><button id="place" hidden>🏠 여기에 집 놓기</button><button id="grass">🌿 잔디로 바꾸기</button></div>
+<div class="row"><select id="srv" aria-label="서버"><option value="1">1번 서버</option><option value="2">2번 서버</option><option value="3">3번 서버</option><option value="plaza">광장</option></select><button id="mopen">🤝 거래소</button><button id="expand"></button><button id="place" hidden>🏠 여기에 집 놓기</button><button id="grass">🌿 잔디로 바꾸기</button><button id="spr" hidden></button></div>
 <canvas id="c" width="640" height="448"></canvas>
 <div class="row" id="seeds"></div>
 <div class="row" id="shop" hidden></div>
 <div id="market" class="row" hidden><b>🤝 거래소</b><span id="mmsg"></span><select id="ok"><option value="t">순무 씨앗 1개</option><option value="c">당근 씨앗 1개</option><option value="p">호박 씨앗 1개</option></select><input id="price" type="number" min="1" max="999" value="10" aria-label="가격(원)"><button id="sell">이 가격에 팔기</button><button id="unsell">판매 취소</button><div id="list"></div><button id="mclose">✕ 닫기</button></div>
 <div id="updates" class="row" hidden><b>📰 업데이트</b><div id="updlist" style="max-height:45vh;overflow:auto;text-align:left"></div><div class="menu" id="updform" hidden><input id="uh" maxlength="30" placeholder="제목"><textarea id="ut" maxlength="300" rows="4" placeholder="업데이트 내용 (300자까지)" style="width:100%;box-sizing:border-box;border:2px solid #6b4a2b;border-radius:8px;padding:8px;background:var(--card);color:var(--fg)"></textarea><button id="uadd">등록하기</button></div><button id="uclose">✕ 닫기</button></div>
+<div id="dex" class="row" hidden><b>📖 물고기 도감</b><div id="dexlist" style="text-align:left"></div><button id="dexclose">✕ 닫기</button></div>
 <div class="row">
 <div id="pad"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
 <button id="act">행동<br><small>스페이스</small></button>
@@ -95,7 +96,7 @@ let dev=false,plaza=false;const devs={};
 const title=()=>dev?'👑 개발자':TITLES[rank()];
 function resize(){const n=plaza?0:S.size||0;W=20+n*8;H=14+n*6}
 function hud(){
-  const n=S.size||0;$('expand').textContent=n<4?`🗺 땅 넓히기 (${(n+1)*50}원)`:'🗺 땅 최대 크기';$('place').hidden=!S.hasHouse;
+  const n=S.size||0;$('expand').textContent=n<4?`🗺 땅 넓히기 (${(n+1)*50}원)`:'🗺 땅 최대 크기';$('place').hidden=!S.hasHouse;$('spr').hidden=!(S.sprN>0||Object.keys(S.spr||{}).length);$('spr').textContent='💦 스프링클러 놓기/줍기 ('+(S.sprN||0)+')';
   $('gold').textContent='💰 '+S.gold+' · 🎖 '+title()+' (수확 '+(S.harvest||0)+'번)'+(S.tool.rod?' · 🎣 '+(S.fishN||0)+'마리':'');
   $('seeds').textContent='';$('shop').textContent='';
   const head=document.createElement('b'),note=document.createElement('span');head.textContent='🏪 씨앗 상점 (💰 '+S.gold+')';note.id='smsg';$('shop').append(head,note);
@@ -114,6 +115,8 @@ function hud(){
       if(S.gold<price)return say('돈이 부족해요');
       S.gold-=price;S.tool[k]=1;save();hud();say(t.n+'를 샀어요')});b.disabled=!!S.tool[k];b.hidden=tab!=='tool';
   }
+  {const b=add('shop',`💦 스프링클러 150원 · 주변 3×3칸 자동 물주기 (보유 ${S.sprN||0})`,()=>{
+    if(S.gold<150)return say('돈이 부족해요');S.gold-=150;S.sprN=(S.sprN||0)+1;save();hud();say('스프링클러를 샀어요! 빈 풀밭을 바라보고 놓기를 눌러요')});b.hidden=tab!=='tool'}
   {const lv=S.wl||0;
     if(lv<WL.length){const [c,pr]=WL[lv];
       const b=add('shop',S.tool.bucket?`💧 물통 확장 (최대 ${c}) ${pr}원`:'💧 물통 확장 (양동이가 먼저 필요해요)',()=>{
@@ -136,6 +139,7 @@ $('grass').onclick=()=>{
   $('grass').blur();
   if(plaza)return say('광장에서는 농사를 할 수 없어요');
   const [i,j]=here(),[dx,dy]={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[p.d];
+  if(at(i+dx,j+dy)==='t'){S.fill=S.fill||{};S.fill[(i+dx)+','+(j+dy)]=1;save();return say('나무를 베어 잔디로 바꿨어요')}
   if(at(i+dx,j+dy)==='w'){S.fill=S.fill||{};const f=(i+dx)+','+(j+dy);S.fill[f]=1;if(!hasPond()){delete S.fill[f];return say('연못은 2×2칸을 남겨야 해요')}save();return say('연못을 잔디로 바꿨어요')}
   const id=here().join(','),l=S.land[id];
   if(!l)return say('갈아 놓은 밭 위에서 눌러 주세요');
@@ -158,14 +162,14 @@ function hasPond(){
   for(let i=0;i<W-1;i++)for(let j=0;j<H-1;j++)if([[0,0],[1,0],[0,1],[1,1]].every(([a,b])=>at(i+a,j+b)==='w'))return true;
   return false;
 }
-const FISH=[['🐟 붕어',15,45],['🐠 잉어',30,28],['🐡 복어',60,15],['🐟 메기',70,8],['✨ 황금 물고기',400,4]];
-let fishing=null;
+const FISH=[['🐟 피라미',8,25],['🐟 붕어',15,22],['🐠 잉어',30,18],['🐟 송어',45,12],['🐡 복어',60,9],['🐟 메기',70,7],['🐍 장어',120,5],['✨ 황금 물고기',400,2]];
+let fishing=null,lastSpr=0,dirtySpr=false;
 function fish(){
   const now=performance.now();
   if(!fishing){const [a,b]=facing();fishing={a,b,state:'wait',at:now+2000+Math.random()*3000};sfx('water');return say('낚싯줄을 던졌어요… 기다려요')}
   if(fishing.state==='bite'){
     let r=Math.random()*100,f=FISH[0];for(const x of FISH){if(r<x[2]){f=x;break}r-=x[2]}
-    S.gold+=f[1];S.fishN=(S.fishN||0)+1;fishing=null;sfx('harvest');save();hud();return say(`${f[0]} 낚시 성공! +${f[1]}원`);
+    S.gold+=f[1];S.fishN=(S.fishN||0)+1;S.dex=S.dex||{};S.dex[f[0]]=(S.dex[f[0]]||0)+1;fishing=null;sfx('harvest');save();hud();return say(`${f[0]} 낚시 성공! +${f[1]}원`);
   }
   fishing=null;say('너무 일찍 당겼어요. 물고기가 도망갔어요');
 }
@@ -213,6 +217,7 @@ function tile(ch,i,j){
   if(ch==='w')R('#4a9bd1',x,y,T,T);
   if(ch==='f'){R('#a87843',x,y+9,T,5);R('#c29158',x+12,y+3,8,27)}
   if(ch==='t'){R('#7a5232',x+13,y+18,6,12);R('#2f7d3a',x+4,y+4,24,18);R('#3f9648',x+9,y+1,14,10)}
+  if(S.spr&&S.spr[i+','+j]){R('#8d8f96',x+12,y+12,8,8);R('#4a9bd1',x+14,y+8,4,5);R('#8cc8ea',x+8,y+6,3,3);R('#8cc8ea',x+21,y+6,3,3)}
   const l=S.land[i+','+j];if(!l)return;
   R(l.at?'#5a3a22':'#8a5c34',x+2,y+2,28,28);
   for(let n=7;n<30;n+=9)R('#0003',x+2,y+n,28,2);
@@ -285,6 +290,10 @@ function loop(now){
     if(free(p.x+dx*v,p.y))p.x+=dx*v;
     if(free(p.x,p.y+dy*v))p.y+=dy*v;
   }
+  if(now-lastSpr>1000){lastSpr=now;
+    if(!plaza&&S.spr){for(const id in S.spr){const [a,b]=id.split(',').map(Number);
+      for(let x=a-1;x<=a+1;x++)for(let y=b-1;y<=b+1;y++){const l=S.land[x+','+y];if(l&&l.k&&!l.at){l.at=Date.now();dirtySpr=true}}}
+      if(dirtySpr){dirtySpr=false;save()}}}
   if(fishing){
     if(dx||dy||plaza||at(...facing())!=='w'){fishing=null;say('낚시를 멈췄어요')}
     else if(fishing.state==='wait'&&now>=fishing.at){fishing.state='bite';fishing.end=now+1400;sfx('plant');say('입질이 왔어요! 지금 행동!')}
@@ -320,8 +329,8 @@ function chat(){
   let t=$('msg').value.trim();if(!t||!room)return;
   if(t.startsWith('/공지 ')){
     $('msg').value='';
-    if(!dev)return line('공지는 개발자만 쓸 수 있어요');
-    return void room.emit('notice',{t:t.slice(4).trim().slice(0,100)}).catch(()=>line('공지를 보내지 못했어요'));
+    if(!dev)return line('공지는 개발자만 쓸 수 있어요. 설정에서 개발자 인증 상태를 확인해 주세요.');
+    return void room.emit('notice',{t:t.slice(4).trim().slice(0,100)}).catch(e=>line('공지를 보내지 못했어요: '+(e&&e.code||e)));
   }
   t=t.slice(0,60);
   room.emit('chat',{t,n:name(S.nick)}).catch(()=>line('메시지를 보내지 못했어요'));$('msg').value='';
@@ -339,7 +348,7 @@ function dress(){
 }
 LOOK.forEach((list,n)=>$('l'+n).onclick=()=>{S.look[n]=(S.look[n]+1)%list.length;save();dress()});
 const ZOOM=[['작게',480],['보통',640],['크게',800],['아주 크게',960]],zi=()=>S.zoom??1;
-function options(){document.querySelector('main').style.maxWidth=ZOOM[zi()][1]+'px';$('zoomopt').textContent='화면 크기: '+ZOOM[zi()][0]+' ▶';$('vol').value=Math.round((S.vol??.6)*100);$('volnum').textContent=$('vol').value;$('mute').textContent='소리: '+(S.mute?'꺼짐':'켜짐');$('myid').textContent='내 접속 ID: '+(window.fbUid||'연결 안 됨');$('nick2').value=S.nick;$('padopt').textContent='터치 버튼: '+(S.hidePad?'숨김':'표시');$('titleopt').textContent='칭호: '+(S.hideTitle?'숨김':'표시');$('pad').hidden=!!S.hidePad}
+function options(){document.querySelector('main').style.maxWidth=ZOOM[zi()][1]+'px';$('zoomopt').textContent='화면 크기: '+ZOOM[zi()][0]+' ▶';$('vol').value=Math.round((S.vol??.6)*100);$('volnum').textContent=$('vol').value;$('mute').textContent='소리: '+(S.mute?'꺼짐':'켜짐');$('myid').textContent='내 접속 ID: '+(window.fbUid||'연결 안 됨');$('devstat').textContent='개발자 인증: '+(dev?'확인됨 ✅':'안 됨 ❌ (Firebase의 admin 값이 위 접속 ID와 같아야 해요)');$('nick2').value=S.nick;$('padopt').textContent='터치 버튼: '+(S.hidePad?'숨김':'표시');$('titleopt').textContent='칭호: '+(S.hideTitle?'숨김':'표시');$('pad').hidden=!!S.hidePad}
 $('play').onclick=()=>{$('play').blur();$('intro').hidden=true};
 $('home2').onclick=()=>{stop();$('shop').hidden=$('market').hidden=$('updates').hidden=true;page('home');$('intro').hidden=false};
 $('deco').onclick=()=>{page('wardrobe');dress()};
@@ -349,6 +358,23 @@ $('nick2').oninput=()=>{S.nick=$('nick').value=$('nick2').value;save()};
 $('vol').oninput=()=>{S.vol=$('vol').value/100;$('volnum').textContent=$('vol').value;save()};
 $('vol').onchange=()=>{lastSfx.plant=0;sfx('plant')};
 $('zoomopt').onclick=()=>{S.zoom=(zi()+1)%ZOOM.length;save();options()};
+$('dexbtn').onclick=()=>{
+  $('dexbtn').blur();stop();$('shop').hidden=$('market').hidden=true;if($('updates'))$('updates').hidden=true;
+  const box=$('dexlist');box.textContent='';const d=S.dex||{};let got=0;
+  for(const [n,v,w] of FISH){const row=document.createElement('div');row.style.margin='4px 0';const c=d[n]||0;if(c)got++;
+    row.textContent=c?`${n} · ${v}원 · ${c}마리 잡음`:'❔ ??? (아직 못 잡았어요)';box.append(row)}
+  const h=document.createElement('div');h.style.fontWeight='700';h.textContent=`수집 ${got}/${FISH.length}`;box.prepend(h);
+  $('dex').hidden=false;
+};
+$('dexclose').onclick=()=>$('dex').hidden=true;
+$('spr').onclick=()=>{
+  $('spr').blur();if(plaza)return say('광장에서는 할 수 없어요');
+  const [a,b]=facing(),id=a+','+b;S.spr=S.spr||{};
+  if(S.spr[id]){delete S.spr[id];S.sprN=(S.sprN||0)+1;save();hud();return say('스프링클러를 주웠어요')}
+  if(!(S.sprN>0))return;
+  if(at(a,b)!=='.'||S.land[id])return say('밭이 아닌 빈 풀밭을 바라보고 눌러 주세요');
+  S.spr[id]=1;S.sprN--;save();hud();say('스프링클러를 놓았어요');
+};
 $('mute').onclick=()=>{S.mute=!S.mute;save();options();if(!S.mute){lastSfx.plant=0;sfx('plant')}};
 $('set2').onclick=()=>{$('home2').onclick();$('opt').onclick()};
 let updates=[];
@@ -383,14 +409,14 @@ $('upd2').onclick=()=>{$('upd2').blur();openUpd()};$('uclose').onclick=()=>$('up
 $('uadd').onclick=()=>{
   const h=$('uh').value.trim(),t=$('ut').value.trim();
   if(!dev||!fbU)return;if(!h||!t)return;
-  fbU.add(h,t).then(()=>{$('uh').value=$('ut').value=''}).catch(()=>alert_('등록하지 못했어요. 규칙과 admin 등록을 확인해 주세요.'));
+  fbU.add(h,t).then(()=>{$('uh').value=$('ut').value=''}).catch(e=>alert_('등록 실패: '+(e&&e.code||'알 수 없음')));
 };
 const alert_=m=>{$('uadd').textContent=m;setTimeout(()=>$('uadd').textContent='등록하기',3000)};
 $('padopt').onclick=()=>{S.hidePad=!S.hidePad;save();options()};
 $('titleopt').onclick=()=>{S.hideTitle=!S.hideTitle;save();options()};
 $('reset').onclick=()=>{
   if($('reset').textContent[0]!=='정')return $('reset').textContent='정말 지울까요? 한 번 더 누르기';
-  Object.assign(S,{gold:30,seed:{t:3,c:0,p:0},land:{},tool:{},fill:{},harvest:0,fishN:0,water:10,wl:0,size:0,house:null,hasHouse:false,pets:{}});mySale=null;fixSeed();resize();save();hud();$('reset').textContent='초기화했어요';
+  Object.assign(S,{gold:30,seed:{t:3,c:0,p:0},land:{},tool:{},fill:{},harvest:0,fishN:0,spr:{},sprN:0,dex:{},water:10,wl:0,size:0,house:null,hasHouse:false,pets:{}});mySale=null;fixSeed();resize();save();hud();$('reset').textContent='초기화했어요';
 };
 options();
 hud();requestAnimationFrame(loop);
@@ -427,8 +453,6 @@ function market(){
   if(!sales.length){const e=document.createElement('span');e.textContent='아직 다른 사람이 파는 물건이 없어요';$('list').append(e)}
 }
 setInterval(market,500);
-let announced=false;
-setInterval(()=>{if(dev&&room&&!announced){announced=true;room.emit('notice',{t:'👑 개발자 '+name(S.nick)+'님이 입장했습니다!'}).catch(()=>{})}},1000);
 let known=null;
 setInterval(()=>{
   const el=$('online');
@@ -510,7 +534,7 @@ try{
   window._fb({
     async join(name){
       const pres=ref(db,'presence/'+name),me=ref(db,'presence/'+name+'/'+uid),chat=ref(db,'chat/'+name);
-      const chatHandlers=[],unsubs=[],myNotice=[];
+      const chatHandlers=[],dealHandlers=[],unsubs=[],myNotice=[];
       let peers=[],data={},last=0,timer=0,dirty=false,closed=false;
       unsubs.push(onValue(pres,s=>{
         const v=s.val()||{};
@@ -520,6 +544,10 @@ try{
       unsubs.push(onChildAdded(query(chat,orderByKey(),startAfter(k0)),s=>{
         const v=s.val()||{};
         for(const f of chatHandlers)f({peer:String(v.u||''),sameTab:v.u===uid,data:{t:v.t,n:v.n}});
+      }));
+      const dref=ref(db,'deal/'+name);
+      unsubs.push(onChildAdded(query(dref,orderByKey(),startAfter(push(dref).key)),s=>{
+        const v=s.val()||{};for(const f of dealHandlers)f({peer:String(v.u||''),sameTab:v.u===uid,data:{type:v.type,to:v.to,id:v.id}});
       }));
       onDisconnect(me).remove();
       const flush=()=>{
@@ -538,10 +566,11 @@ try{
         },
         emit(topic,d){
           if(topic==='notice')return set(push(ref(db,'notice')),{t:String(d.t).slice(0,100),ts:Date.now()});
+          if(topic==='deal')return set(push(dref),{type:String(d.type).slice(0,8),to:String(d.to).slice(0,40),id:String(d.id).slice(0,20),ts:Date.now(),u:uid});
           if(topic!=='chat')return Promise.resolve();
           return set(push(chat),{n:String(d.n).slice(0,8),t:String(d.t).slice(0,60),ts:Date.now(),u:uid});
         },
-        on(topic,f){if(topic==='chat')chatHandlers.push(f);if(topic==='notice'){noticeSet.add(f);myNotice.push(f)}},
+        on(topic,f){if(topic==='chat')chatHandlers.push(f);if(topic==='deal')dealHandlers.push(f);if(topic==='notice'){noticeSet.add(f);myNotice.push(f)}},
         async leave(){myNotice.forEach(f=>noticeSet.delete(f));closed=true;clearTimeout(timer);unsubs.forEach(u=>u());await remove(me).catch(()=>{})}
       };
     }
