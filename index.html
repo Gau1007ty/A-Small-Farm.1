@@ -22,6 +22,8 @@ button[aria-pressed=true]{background:#e3b23c;color:#222}
 #list{display:flex;flex-direction:column;gap:6px}select{font:inherit;padding:8px;border-radius:8px}
 #shop,#market,#updates,#dex{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,80vw);max-height:80%;overflow:auto;flex-direction:column;align-items:stretch;gap:10px;margin:0;padding:16px;background:var(--card);border:4px solid #6b4a2b;border-radius:14px;box-shadow:0 0 0 100vmax #0008;text-align:center}
 #intro{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}.menu{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(280px,90vw)}.menu button{width:100%}#view{width:160px;background:#83c056}
+#toolbar{position:absolute;left:8px;bottom:8px;z-index:2;display:flex;gap:5px}#toolbar button{padding:4px 10px;font-size:1rem;border-width:2px;opacity:.88}#toolbar button[aria-pressed=false]{opacity:.4}
+#decobar{position:absolute;left:8px;bottom:8px;right:8px;z-index:2;display:flex;gap:5px;flex-wrap:wrap}#decobar button{padding:4px 10px;font-size:1rem;border-width:2px;opacity:.9}#decobar button[aria-pressed=false]{opacity:.55}#decobar span{background:#000a;color:#fff;border-radius:8px;padding:4px 8px;font-size:.85rem}
 #log{height:90px;overflow:auto;background:var(--card);border-radius:8px;padding:6px;font-size:.9rem}
 #msg{flex:1;min-width:0}
 </style>
@@ -37,7 +39,7 @@ button[aria-pressed=true]{background:#e3b23c;color:#222}
 <div class="row"><button id="home2">🏠 메뉴</button><button id="set2">⚙ 설정</button><button id="dexbtn">📖 도감</button><button id="upd2" hidden>📰 업데이트</button><span id="online"></span></div>
 <div class="row"><b id="gold"></b><span id="info"></span></div>
 <div class="row"><select id="srv" aria-label="서버"><option value="1">1번 서버</option><option value="2">2번 서버</option><option value="3">3번 서버</option><option value="plaza">광장</option></select><button id="mopen">🤝 거래소</button><button id="expand"></button><button id="place" hidden>🏠 여기에 집 놓기</button><button id="grass">🌿 잔디로 바꾸기</button><button id="spr" hidden></button></div>
-<canvas id="c" width="640" height="448"></canvas>
+<div id="stage" style="position:relative"><canvas id="c" width="640" height="448"></canvas><div id="toolbar"></div><div id="decobar" hidden></div></div>
 <div class="row" id="seeds"></div>
 <div class="row" id="shop" hidden></div>
 <div id="market" class="row" hidden><b>🤝 거래소</b><span id="mmsg"></span><select id="ok"><option value="t">순무 씨앗 1개</option><option value="c">당근 씨앗 1개</option><option value="p">호박 씨앗 1개</option></select><input id="price" type="number" min="1" max="999" value="10" aria-label="가격(원)"><button id="sell">이 가격에 팔기</button><button id="unsell">판매 취소</button><div id="list"></div><button id="mclose">✕ 닫기</button></div>
@@ -54,7 +56,7 @@ button[aria-pressed=true]{background:#e3b23c;color:#222}
 <script>
 const $=i=>document.getElementById(i),x2=$('c').getContext('2d'),T=32;
 const map=["ffffffffffffffffffff","f..................f","f..................f","f..ssssss....www...f","f..ssssss...wwwww..f","f..ssssss...wwwww..f","f..ssssss....www...f","f..................f","f..................f","f......ssssssss....f","f......ssssssss....f","f..................f","f..................f","ffffffffffffffffffff"];
-let W=20,H=14;let cx=0,cy=0;
+let W=20,H=14;let cx=0,cy=0,inside=false;
 let actx=null;const lastSfx={};
 function sfx(type){
   const vol=S.mute?0:(S.vol??.6);if(!vol)return;
@@ -76,6 +78,12 @@ function sfx(type){
 }
 const hash=(a,b)=>((a*73856093)^(b*19349663))>>>0;
 function at(i,j){
+  if(inside){
+    if(i<0||j<0||i>=W||j>=H)return 'f';
+    if(j===H-1&&(i===9||i===10))return 'D';
+    if(i===0||i===W-1||j<=1||j===H-1)return 'f';
+    const k=S.furn&&S.furn[i+','+j];return k&&DECO[k]&&DECO[k].solid?'X':'.';
+  }
   if(plaza)return i<0||j<0||i>=W||j>=H?'f':(i>=9&&i<=10&&j>=6&&j<=7?'F':'.');
   if(i<=0||j<=0||i>=W-1||j>=H-1)return 'f';
   const q=S.house;if(q&&i>=q[0]&&i<q[0]+3&&j>=q[1]&&j<q[1]+2)return 'H';
@@ -91,23 +99,33 @@ const fixSeed=()=>{S.seed=S.seed||{};for(const k in CROPS)S.seed[k]=S.seed[k]||0
 $('ok').textContent='';for(const k in CROPS){const o=document.createElement('option');o.value=k;o.textContent=CROPS[k].n+' 씨앗 1개';$('ok').append(o)}
 const save=()=>{try{localStorage.setItem('farm',JSON.stringify(S))}catch(e){}};
 const say=t=>{$('info').textContent=t;const m=$('smsg');if(m)m.textContent=t;$('mmsg').textContent=t};
-let tab='seed';
+let tab='seed',qty=1;
 let dev=false,plaza=false;const devs={};
 const title=()=>dev?'👑 개발자':TITLES[rank()];
-function resize(){const n=plaza?0:S.size||0;W=20+n*8;H=14+n*6}
+function resize(){const n=(plaza||inside)?0:S.size||0;W=20+n*8;H=14+n*6}
 function hud(){
+  S.inv=S.inv||{};$('toolbar').hidden=inside;$('decobar').hidden=!inside;$('decobar').textContent='';
+  if(inside){let any=false;for(const k in DECO)if(S.inv[k]>0){any=true;add('decobar',`${DECO[k].e} ${S.inv[k]}`,()=>{decoSel=k;hud()}).setAttribute('aria-pressed',decoSel===k)}
+    if(!any){const sp=document.createElement('span');sp.textContent='상점 → 🪑 장식에서 가구를 사 오세요';$('decobar').append(sp)}
+    else{const sp=document.createElement('span');sp.textContent='바라보는 칸에 행동: 놓기 / 이미 있으면 치우기';$('decobar').append(sp)}}
   const n=S.size||0;$('expand').textContent=n<4?`🗺 땅 넓히기 (${(n+1)*50}원)`:'🗺 땅 최대 크기';$('place').hidden=!S.hasHouse;$('spr').hidden=!(S.sprN>0||Object.keys(S.spr||{}).length);$('spr').textContent='💦 스프링클러 놓기/줍기 ('+(S.sprN||0)+')';
   $('gold').textContent='💰 '+S.gold+' · 🎖 '+title()+' (수확 '+(S.harvest||0)+'번)'+(S.tool.rod?' · 🎣 '+(S.fishN||0)+'마리':'');
   $('seeds').textContent='';$('shop').textContent='';
   const head=document.createElement('b'),note=document.createElement('span');head.textContent='🏪 씨앗 상점 (💰 '+S.gold+')';note.id='smsg';$('shop').append(head,note);
   const tabs=document.createElement('div');tabs.className='row';tabs.id='tabs';$('shop').append(tabs);
-  for(const [k,label] of [['seed','🌱 씨앗'],['tool','🛠 도구'],['home','🏠 집'],['adopt','🐾 입양']])add('tabs',label,()=>{tab=k;hud()}).setAttribute('aria-pressed',tab===k);
+  for(const [k,label] of [['seed','🌱 씨앗'],['tool','🛠 도구'],['home','🏠 집'],['adopt','🐾 입양'],['deco','🪑 장식']])add('tabs',label,()=>{tab=k;hud()}).setAttribute('aria-pressed',tab===k);
+  {const qr=document.createElement('div'),ql=document.createElement('span'),qi=document.createElement('input');
+    qr.className='row';qr.hidden=tab!=='seed';ql.textContent='살 수량';qi.type='number';qi.min=1;qi.max=99;qi.value=qty;qi.style.width='5em';
+    qi.oninput=()=>{qty=Number(qi.value)||1};qr.append(ql,qi);$('shop').append(qr)}
   for(const k in CROPS){const c=CROPS[k];
     const b=add('seeds',`${c.n} 씨앗 ${S.seed[k]}`,()=>{sel=k;hud()});b.setAttribute('aria-pressed',k===sel);
     add('shop',`${c.n} ${c.buy}원 (판매 ${c.sell}원)`,()=>{
-      if(S.gold<c.buy)return say('돈이 부족해요');
-      S.gold-=c.buy;S.seed[k]++;sel=k;save();hud();say(c.n+' 씨앗을 샀어요')}).hidden=tab!=='seed';
+      const n=Math.max(1,Math.min(99,Math.floor(qty)||1)),cost=c.buy*n;
+      if(S.gold<cost)return say(`돈이 부족해요 (${n}개 = ${cost}원)`);
+      S.gold-=cost;S.seed[k]+=n;sel=k;save();hud();say(`${c.n} 씨앗 ${n}개를 샀어요 (-${cost}원)`)}).hidden=tab!=='seed';
   }
+  $('toolbar').textContent='';
+  TB.forEach((k,n)=>{if(!S.tool[k])return;const b=add('toolbar',`${n+1} ${TOOLS[k].n.split(' ')[0]}`,()=>{S.off=S.off||{};S.off[k]=on(k);save();hud()});b.title=`${TOOLS[k].n} ${on(k)?'켜짐':'꺼짐'}`;b.setAttribute('aria-pressed',on(k))});
   add('seeds','🏪 상점',()=>$('shop').hidden=!$('shop').hidden);
   if(S.gold<5&&!Object.values(S.seed).some(n=>n)&&!Object.values(S.land).some(l=>l.k))add('shop','무료 순무 씨앗 받기',()=>{S.seed.t++;sel='t';save();hud()});
   for(const k in TOOLS){const t=TOOLS[k],price=k==='bucket'&&S.gold<t.buy?0:t.buy;
@@ -116,7 +134,7 @@ function hud(){
       S.gold-=price;S.tool[k]=1;save();hud();say(t.n+'를 샀어요')});b.disabled=!!S.tool[k];b.hidden=tab!=='tool';
   }
   {const b=add('shop',`💦 스프링클러 150원 · 주변 3×3칸 자동 물주기 (보유 ${S.sprN||0})`,()=>{
-    if(S.gold<150)return say('돈이 부족해요');S.gold-=150;S.sprN=(S.sprN||0)+1;save();hud();say('스프링클러를 샀어요! 빈 풀밭을 바라보고 놓기를 눌러요')});b.hidden=tab!=='tool'}
+    if(S.gold<150)return say('돈이 부족해요');S.gold-=150;S.sprN=(S.sprN||0)+1;save();hud();say('스프링클러를 샀어요! 원하는 자리에 서서 놓기를 눌러요')});b.hidden=tab!=='tool'}
   {const lv=S.wl||0;
     if(lv<WL.length){const [c,pr]=WL[lv];
       const b=add('shop',S.tool.bucket?`💧 물통 확장 (최대 ${c}) ${pr}원`:'💧 물통 확장 (양동이가 먼저 필요해요)',()=>{
@@ -128,6 +146,10 @@ function hud(){
     if(S.gold<price)return say('돈이 부족해요');S.gold-=price;done();save();hud()});b.disabled=!!owned;b.hidden=tab!==t};
   S.pets=S.pets||{};
   goods('home','🏠 아늑한 집',200,S.hasHouse,()=>{S.hasHouse=true;say('상점을 닫고 원하는 곳에서 집 놓기를 눌러 주세요')});
+  {const b=add('shop',`🍖 동물 사료 10원 (보유 ${S.food||0}) · 집 안에서 동물에게 주기`,()=>{
+    if(S.gold<10)return say('돈이 부족해요');S.gold-=10;S.food=(S.food||0)+1;save();hud();say('사료를 샀어요')});b.hidden=tab!=='adopt'}
+  for(const k in DECO){const d=DECO[k];const b=add('shop',`${d.e} ${d.n} ${d.p}원 (보유 ${S.inv[k]||0})`,()=>{
+    if(S.gold<d.p)return say('돈이 부족해요');S.gold-=d.p;S.inv[k]=(S.inv[k]||0)+1;decoSel=k;save();hud();say(d.n+'을(를) 샀어요! 집 안에서 놓아 보세요')});b.hidden=tab!=='deco'}
   for(const [k,label] of [['dog','🐶 강아지'],['cat','🐱 고양이']])goods('adopt',label,100,S.pets[k],()=>{S.pets[k]=1;say(label+' 입양! 집 앞에서 만나요')});
   if(!S.house){const e=add('shop','입양하려면 먼저 집을 놓아 주세요',()=>{});e.disabled=true;e.hidden=tab!=='adopt';
     for(const b of $('shop').querySelectorAll('button'))if(/강아지|고양이/.test(b.textContent)&&b!==e)b.disabled=true}
@@ -150,7 +172,7 @@ const p={x:320,y:260,d:'s'},keys={},K={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d'};
 const here=()=>[Math.floor(p.x/T),Math.floor((p.y+10)/T)];
 const ripe=l=>l.k&&l.at&&Date.now()-l.at>=CROPS[l.k].sec*1000;
 if(!S.tool)S.tool={};
-const TOOLS={bucket:{n:'🪣 양동이',buy:10},rod:{n:'🎣 낚싯대',buy:50},hoe:{n:'⛏ 넓은 괭이',buy:100},can:{n:'🚿 큰 물뿌리개',buy:150},sickle:{n:'🌾 황금 낫',buy:200}};
+const TOOLS={bucket:{n:'🪣 양동이',buy:10},rod:{n:'🎣 낚싯대',buy:50},planter:{n:'🌱 씨앗 뿌리개',buy:120},hoe:{n:'⛏ 넓은 괭이',buy:100},can:{n:'🚿 큰 물뿌리개',buy:150},sickle:{n:'🌾 황금 낫',buy:200}};
 const TITLES=['새내기','초보 농부','숙련 농부','농장 장인','전설의 농부'],NEED=[0,5,20,50,100];
 const rank=()=>NEED.filter(n=>(S.harvest||0)>=n).length-1;
 const step=(i,j)=>{const l=S.land[i+','+j];return !l?0:!l.k?1:!l.at?2:ripe(l)?3:-1};
@@ -163,6 +185,7 @@ function hasPond(){
   return false;
 }
 const FISH=[['🐟 피라미',8,25],['🐟 붕어',15,22],['🐠 잉어',30,18],['🐟 송어',45,12],['🐡 복어',60,9],['🐟 메기',70,7],['🐍 장어',120,5],['✨ 황금 물고기',400,2]];
+const TB=['hoe','planter','can','sickle','rod'],on=k=>!(S.off&&S.off[k]);
 let fishing=null,lastSpr=0,dirtySpr=false;
 function fish(){
   const now=performance.now();
@@ -175,15 +198,18 @@ function fish(){
 }
 function act(){
   if(plaza)return say('광장에서는 농사를 할 수 없어요');
+  if(inside)return indoorAct();
+  if(at(...facing())==='H')return enter();
   if(S.tool.bucket&&water()<cap()&&at(...facing())==='w'){S.water=cap();save();return say('양동이에 물을 가득 채웠어요');sfx('water')}
-  if(S.tool.rod&&at(...facing())==='w')return fish();
-  const [i,j]=here(),st=step(i,j),tool=['hoe','','can','sickle'][st];
+  if(S.tool.rod&&on('rod')&&at(...facing())==='w')return fish();
+  const [i,j]=here(),st=step(i,j),tool=['hoe','planter','can','sickle'][st];
   work(i,j);
-  if(S.tool[tool])for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if((a!==i||b!==j)&&at(a,b)==='.'&&step(a,b)===st)work(a,b);
+  if(S.tool[tool]&&on(tool))for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if((a!==i||b!==j)&&at(a,b)==='.'&&step(a,b)===st)work(a,b);
 }
 function work(i,j){
   const id=i+','+j,l=S.land[id];
   if(at(i,j)!=='.')return say('풀밭에서 해 주세요');
+  if(S.spr&&S.spr[id])return say('스프링클러가 있는 칸이에요. 놓기/줍기 버튼으로 치워 주세요');
   if(!l){S.land[id]={};say('밭을 갈았어요')}
   else if(!l.k){if(!S.seed[sel])return say('씨앗이 없어요. 상점에서 사 주세요');S.seed[sel]--;l.k=sel;say('씨앗을 심었어요');sfx('plant')}
   else if(!l.at&&!S.tool.bucket)return say('양동이가 필요해요. 상점의 도구에서 사 주세요');
@@ -197,6 +223,7 @@ addEventListener('keydown',e=>{
   if(!$('intro').hidden||['INPUT','SELECT'].includes(e.target.tagName))return;
   if(K[e.code]){keys[K[e.code]]=1;e.preventDefault()}
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)act()}
+  const dm=/^Digit([1-5])$/.exec(e.code);if(dm&&!e.repeat){const k=TB[dm[1]-1];if(S.tool[k]){S.off=S.off||{};S.off[k]=on(k);save();hud()}}
 });
 addEventListener('keyup',e=>{delete keys[K[e.code]]});
 const stop=()=>{for(const k in keys)delete keys[k]};
@@ -212,6 +239,10 @@ const R=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
 const text=(t,x,y)=>{x2.font='bold 13px system-ui';x2.textAlign='center';x2.lineWidth=3;x2.strokeStyle='#000a';x2.strokeText(t,x,y);x2.fillStyle='#fff';x2.fillText(t,x,y)};
 function tile(ch,i,j){
   const x=i*T,y=j*T;
+  if(inside){
+    if(ch==='f'){R(j<=1?'#e8d9bd':'#8a6a48',x,y,T,T);if(j===1)R('#b89a72',x,y+T-4,T,4);return}
+    R((i+j)%2?'#c8a06a':'#d2ab75',x,y,T,T);if(ch==='D')R('#a0522d',x+2,y+8,28,16);return;
+  }
   if(plaza&&(ch==='.'||ch==='F')){R((i+j)%2?'#cbbfa8':'#d6cbb5',x,y,T,T);return}
   R((i+j)%2?'#7cb950':'#83c056',x,y,T,T);
   if(ch==='w')R('#4a9bd1',x,y,T,T);
@@ -265,7 +296,7 @@ $('place').onclick=()=>{
   $('place').blur();if(plaza)return say('광장에는 집을 놓을 수 없어요');
   const [i,j]=here(),old=S.house,x=i-1,y=j-2;S.house=null;
   for(let a=x;a<x+3;a++)for(let b=y;b<y+2;b++)if(at(a,b)!=='.'||S.land[a+','+b]||(b===8&&(a===9||a===10))){S.house=old;return say('집을 놓을 빈 풀밭(3×2칸)이 위쪽에 필요해요')}
-  S.house=[x,y];save();hud();say('집을 놓았어요');
+  S.house=[x,y];save();hud();say('집을 놓았어요. 집을 바라보고 행동을 누르면 들어갈 수 있어요');
 };
 function home(t){
   if(!S.house)return;
@@ -279,6 +310,66 @@ function home(t){
     R('#222',a+10,b-5,2,2);
   });
 }
+
+const DECO={bed:{n:'침대',e:'🛏',p:100,solid:1},sofa:{n:'소파',e:'🛋',p:120,solid:1},shelf:{n:'책장',e:'📚',p:90,solid:1},table:{n:'식탁',e:'🍽',p:80,solid:1},
+  plant:{n:'화분',e:'🪴',p:40,solid:1},rug:{n:'카펫',e:'🟥',p:50,solid:0},lamp:{n:'램프',e:'💡',p:60,solid:1},easel:{n:'이젤',e:'🖼',p:70,solid:1},tv:{n:'TV',e:'📺',p:150,solid:1}};
+let decoSel=null,outPos=null,petsRT={},petT=0,hearts=[];
+function drawDeco(k,x,y){
+  if(k==='bed'){R('#7a4a2b',x+2,y+4,28,26);R('#fff',x+4,y+6,24,8);R('#4a7fd1',x+4,y+14,24,14)}
+  if(k==='sofa'){R('#6a3d8f',x+1,y+4,30,8);R('#8456b0',x+1,y+10,30,18);R('#9d70c7',x+5,y+14,22,10)}
+  if(k==='shelf'){R('#8a5c34',x+3,y+2,26,28);for(const r of [10,19])R('#5a3a22',x+3,y+r,26,2);['#c4495a','#3d6fb6','#3f8f5a','#e3b23c'].forEach((c,n)=>{R(c,x+5+n*6,y+4,4,6);R(c,x+6+n*6,y+12,4,7);R(c,x+5+n*6,y+21,4,8)})}
+  if(k==='table'){R('#b5835a',x+2,y+8,28,6);R('#8a5c34',x+4,y+14,4,14);R('#8a5c34',x+24,y+14,4,14);R('#fff',x+12,y+5,8,4)}
+  if(k==='plant'){R('#b5473a',x+10,y+20,12,10);R('#2f8a2f',x+6,y+8,20,14);R('#3f9b4a',x+11,y+2,10,10)}
+  if(k==='rug'){R('#c4495a',x+1,y+1,30,30);R('#f2c49b',x+5,y+5,22,22);R('#c4495a',x+9,y+9,14,14)}
+  if(k==='lamp'){R('#555',x+14,y+12,4,18);R('#ffd84a',x+8,y+4,16,10);R('#ffd84a66',x+3,y,26,3)}
+  if(k==='easel'){R('#8a5c34',x+6,y+22,3,8);R('#8a5c34',x+23,y+22,3,8);R('#fff',x+6,y+4,20,16);R('#4a9bd1',x+8,y+6,16,6);R('#7cb950',x+8,y+12,16,6)}
+  if(k==='tv'){R('#222',x+2,y+6,28,16);R('#4a9bd1',x+4,y+8,24,12);R('#555',x+12,y+22,8,6)}
+}
+function drawPet(k,a,b){
+  const c=k==='dog'?'#a8713d':'#8d8f96';
+  R('#0003',a-10,b+13,22,4);R(c,a-9,b,18,9);R(c,a+3,b-8,11,11);R(c,a-8,b+9,4,4);R(c,a+4,b+9,4,4);R(c,a-12,b-(k==='cat'?8:2),3,10);
+  if(k==='cat'){R(c,a+3,b-12,3,4);R(c,a+11,b-12,3,4)}else R('#6b4424',a+2,b-7,3,8);
+  R('#222',a+10,b-5,2,2);
+}
+function enter(){
+  outPos={x:p.x,y:p.y,d:p.d};inside=true;fishing=null;resize();p.x=320;p.y=380;p.d='w';petsRT={};hud();say('집에 들어왔어요. 아래쪽 문으로 나갈 수 있어요');
+}
+function exitHouse(){
+  inside=false;resize();const o=outPos||{x:320,y:260,d:'s'};p.x=o.x;p.y=o.y;p.d=o.d;stop();hud();say('집에서 나왔어요');
+}
+function indoorAct(){
+  const [a,b]=facing(),key=a+','+b,fx=a*T+16,fy=b*T+16;S.inv=S.inv||{};S.furn=S.furn||{};
+  for(const k in petsRT){const q=petsRT[k];if(Math.hypot(q.x-fx,q.y-fy)<34){
+    const feed=(S.food||0)>0;if(feed)S.food--;S.love=S.love||{};S.love[k]=(S.love[k]||0)+(feed?2:1);
+    hearts.push({x:q.x,y:q.y-16,t:performance.now()});sfx('plant');save();hud();
+    const nm=k==='dog'?'🐶 강아지':'🐱 고양이';
+    return say(feed?`${nm}에게 사료를 줬어요 · 애정도 ${S.love[k]}`:`${nm}를 쓰다듬었어요 · 애정도 ${S.love[k]}`)}}
+  if(S.furn[key]){const t=S.furn[key];delete S.furn[key];S.inv[t]=(S.inv[t]||0)+1;save();hud();return say(DECO[t].n+'을(를) 치웠어요')}
+  if(!decoSel||!(S.inv[decoSel]>0))return say('아래에서 놓을 장식을 고르세요. 장식은 상점의 🪑 장식에서 살 수 있어요');
+  if(at(a,b)!=='.')return say('여기에는 놓을 수 없어요');
+  if(b>=H-3&&a>=8&&a<=11)return say('문 앞에는 놓을 수 없어요');
+  S.furn[key]=decoSel;S.inv[decoSel]--;save();hud();say(DECO[decoSel].n+'을(를) 놓았어요');
+}
+function updPets(now){
+  const dt=Math.min((now-(petT||now))/1000,.05);petT=now;
+  for(const k in S.pets||{})if(!petsRT[k])petsRT[k]={x:200+Math.random()*240,y:150+Math.random()*180,tx:0,ty:0,until:0};
+  for(const k in petsRT){const q=petsRT[k];
+    if(now>q.until||Math.hypot(q.tx-q.x,q.ty-q.y)<4){
+      q.until=now+2500+Math.random()*3000;
+      if(Math.random()<.4){q.tx=q.x;q.ty=q.y}else{q.tx=(2+Math.floor(Math.random()*16))*T+16;q.ty=(3+Math.floor(Math.random()*9))*T+16}}
+    const dx=q.tx-q.x,dy=q.ty-q.y,d=Math.hypot(dx,dy);
+    if(d>4){const nx=q.x+dx/d*45*dt,ny=q.y+dy/d*45*dt;
+      if(at(Math.floor(nx/T),Math.floor(ny/T))==='.'){q.x=nx;q.y=ny}else{q.tx=q.x;q.ty=q.y}}}
+}
+function interior(now){
+  for(const wx of [4,10,15]){const x=wx*T;R('#8a5c34',x,10,T*2,46);R('#8cc8ea',x+4,14,T*2-8,38);R('#fff',x+T-1,14,2,38)}
+  const fu=S.furn||{};
+  for(const k in fu)if(fu[k]==='rug'){const [i,j]=k.split(',').map(Number);drawDeco('rug',i*T,j*T)}
+  for(const k in fu)if(DECO[fu[k]]&&fu[k]!=='rug'){const [i,j]=k.split(',').map(Number);drawDeco(fu[k],i*T,j*T)}
+  updPets(now);
+  for(const k in petsRT)drawPet(k,Math.round(petsRT[k].x),Math.round(petsRT[k].y)-4);
+  hearts=hearts.filter(h=>now-h.t<900);for(const h of hearts)text('❤',h.x,h.y-(now-h.t)/18);
+}
 let last=0,sent=0;
 function loop(now){
   const dt=Math.min((now-last)/1000,.05);last=now;
@@ -286,10 +377,11 @@ function loop(now){
   if(dx||dy){
     p.d=dx<0?'a':dx>0?'d':dy<0?'w':'s';
     const v=140*dt/Math.hypot(dx,dy);
-    const free=(x,y)=>![[-9,4],[9,4],[-9,14],[9,14]].some(([a,b])=>'wftFH'.includes(at(Math.floor((x+a)/T),Math.floor((y+b)/T))));
+    const free=(x,y)=>![[-9,4],[9,4],[-9,14],[9,14]].some(([a,b])=>'wftFHX'.includes(at(Math.floor((x+a)/T),Math.floor((y+b)/T))));
     if(free(p.x+dx*v,p.y))p.x+=dx*v;
     if(free(p.x,p.y+dy*v))p.y+=dy*v;
   }
+  if(inside&&here()[1]>=H-1)exitHouse();
   if(now-lastSpr>1000){lastSpr=now;
     if(!plaza&&S.spr){for(const id in S.spr){const [a,b]=id.split(',').map(Number);
       for(let x=a-1;x<=a+1;x++)for(let y=b-1;y<=b+1;y++){const l=S.land[x+','+y];if(l&&l.k&&!l.at){l.at=Date.now();dirtySpr=true}}}
@@ -302,8 +394,8 @@ function loop(now){
   cx=Math.round(Math.max(0,Math.min(p.x-320,W*T-640)));cy=Math.round(Math.max(0,Math.min(p.y-224,H*T-448)));
   x2.setTransform(1,0,0,1,-cx,-cy);
   for(let j=Math.floor(cy/T);j<=Math.min(H-1,Math.floor((cy+447)/T));j++)for(let i=Math.floor(cx/T);i<=Math.min(W-1,Math.floor((cx+639)/T));i++)tile(at(i,j),i,j);
-  if(plaza)fountain(now);else home(now);
-  const [i,j]=here();x2.strokeStyle='#fff';x2.lineWidth=2;x2.lineWidth=2;if(!plaza)x2.strokeRect(i*T+1,j*T+1,30,30);
+  if(inside)interior(now);else if(plaza)fountain(now);else home(now);
+  const [i,j]=here();x2.strokeStyle='#fff';x2.lineWidth=2;x2.lineWidth=2;if(inside){const [a,b]=facing();x2.strokeRect(a*T+1,b*T+1,30,30)}else if(!plaza)x2.strokeRect(i*T+1,j*T+1,30,30);
   if(room){
     for(const q of room.peers()){const s=q.presence;
       if(plaza&&!q.sameTab&&Number.isFinite(s.x)&&Number.isFinite(s.y))farmer(s.x,s.y,s.d,s.l,(S.hideTitle?'':'['+(devs[q.peer]?'👑 개발자':TITLES[s.r]||TITLES[0])+'] ')+name(s.n),bubble(talk[q.peer]))}
@@ -316,7 +408,7 @@ function loop(now){
     R('#e33',bx-3,by-3,6,6);R('#fff',bx-3,by-6,6,3);
     if(fishing.state==='bite')text('❗',p.x,p.y-34);
   }
-  if(S.tool.bucket&&!plaza){
+  if(S.tool.bucket&&!plaza&&!inside){
     const x=Math.min(Math.round(p.x)+16,cx+600),y=Math.round(p.y)-20,h=Math.round(water()/cap()*30);
     R('#222',x,y,10,34);R('#fff',x+2,y+2,6,30);R('#2f8fd6',x+2,y+32-h,6,h);
     text(water()+'/'+cap(),x+16,y-4);
@@ -369,10 +461,12 @@ $('dexbtn').onclick=()=>{
 $('dexclose').onclick=()=>$('dex').hidden=true;
 $('spr').onclick=()=>{
   $('spr').blur();if(plaza)return say('광장에서는 할 수 없어요');
-  const [a,b]=facing(),id=a+','+b;S.spr=S.spr||{};
+  const [a,b]=here(),id=a+','+b;S.spr=S.spr||{};
   if(S.spr[id]){delete S.spr[id];S.sprN=(S.sprN||0)+1;save();hud();return say('스프링클러를 주웠어요')}
   if(!(S.sprN>0))return;
-  if(at(a,b)!=='.'||S.land[id])return say('밭이 아닌 빈 풀밭을 바라보고 눌러 주세요');
+  if(at(a,b)!=='.')return say('여기에는 놓을 수 없어요');
+  if(S.land[id]&&S.land[id].k)return say('작물이 심긴 칸에는 놓을 수 없어요');
+  delete S.land[id];
   S.spr[id]=1;S.sprN--;save();hud();say('스프링클러를 놓았어요');
 };
 $('mute').onclick=()=>{S.mute=!S.mute;save();options();if(!S.mute){lastSfx.plant=0;sfx('plant')}};
@@ -416,8 +510,9 @@ $('padopt').onclick=()=>{S.hidePad=!S.hidePad;save();options()};
 $('titleopt').onclick=()=>{S.hideTitle=!S.hideTitle;save();options()};
 $('reset').onclick=()=>{
   if($('reset').textContent[0]!=='정')return $('reset').textContent='정말 지울까요? 한 번 더 누르기';
-  Object.assign(S,{gold:30,seed:{t:3,c:0,p:0},land:{},tool:{},fill:{},harvest:0,fishN:0,spr:{},sprN:0,dex:{},water:10,wl:0,size:0,house:null,hasHouse:false,pets:{}});mySale=null;fixSeed();resize();save();hud();$('reset').textContent='초기화했어요';
+  Object.assign(S,{gold:30,seed:{t:3,c:0,p:0},land:{},tool:{},fill:{},harvest:0,fishN:0,off:{},furn:{},inv:{},love:{},food:0,spr:{},sprN:0,dex:{},water:10,wl:0,size:0,house:null,hasHouse:false,pets:{}});mySale=null;fixSeed();resize();save();hud();$('reset').textContent='초기화했어요';
 };
+for(const id of ['grass','expand','place','spr']){const h=$(id).onclick;$(id).onclick=()=>{if(inside)return say('집 안에서는 할 수 없어요');h()}}
 options();
 hud();requestAnimationFrame(loop);
 (async()=>{const u=window.claude?await claude.use('user'):null;dev=(window.fbAdmin?await window.fbAdmin:await u?.isOwner())??false;hud();if(dev)line('개발자 모드: 채팅에 /공지 내용 을 쓰면 모두에게 공지돼요.',true)})();
@@ -486,7 +581,7 @@ $('sell').onclick=()=>{
 $('unsell').onclick=()=>{mySale=null;say('판매를 취소했어요');market()};
 async function join(n){
   $('srv').disabled=true;$('send').disabled=true;
-  const old=room;room=null;known=null;plaza=n==='plaza';p.x=320;p.y=plaza?300:260;resize();mySale=null;for(const k in talk)delete talk[k];
+  const old=room;room=null;known=null;plaza=n==='plaza';inside=false;p.x=320;p.y=plaza?300:260;resize();mySale=null;for(const k in talk)delete talk[k];
   try{
     if(old)await old.leave();
     const g=await lobby.join('farm-'+n);
@@ -521,6 +616,8 @@ const cfg={
 };
 try{
   const app=initializeApp(cfg),auth=getAuth(app),db=getDatabase(app);
+  let off=0;onValue(ref(db,'.info/serverTimeOffset'),s=>{off=Number(s.val())||0});
+  const srvNow=()=>Date.now()+off;
   const uid=(await signInAnonymously(auth)).user.uid;
   window.fbUid=uid;
   window._fbUpd({
@@ -535,10 +632,10 @@ try{
     async join(name){
       const pres=ref(db,'presence/'+name),me=ref(db,'presence/'+name+'/'+uid),chat=ref(db,'chat/'+name);
       const chatHandlers=[],dealHandlers=[],unsubs=[],myNotice=[];
-      let peers=[],data={},last=0,timer=0,dirty=false,closed=false;
+      let rawPeers=[],data={},last=0,timer=0,dirty=false,closed=false;
       unsubs.push(onValue(pres,s=>{
         const v=s.val()||{};
-        peers=Object.entries(v).map(([id,p])=>({peer:id,sameTab:id===uid,presence:p||{},updatedAt:0}));
+        rawPeers=Object.entries(v).map(([id,p])=>({peer:id,sameTab:id===uid,presence:p||{},updatedAt:0}));
       }));
       const k0=push(chat).key;
       unsubs.push(onChildAdded(query(chat,orderByKey(),startAfter(k0)),s=>{
@@ -549,14 +646,18 @@ try{
       unsubs.push(onChildAdded(query(dref,orderByKey(),startAfter(push(dref).key)),s=>{
         const v=s.val()||{};for(const f of dealHandlers)f({peer:String(v.u||''),sameTab:v.u===uid,data:{type:v.type,to:v.to,id:v.id}});
       }));
-      onDisconnect(me).remove();
+      unsubs.push(onValue(ref(db,'.info/connected'),s=>{if(s.val()===true)onDisconnect(me).remove().catch(()=>{})}));
       const flush=()=>{
         timer=0;if(closed||!dirty||typeof data.n!=='string')return;
-        dirty=false;last=Date.now();
+        dirty=false;last=Date.now();data.t=srvNow();
         try{set(me,data).catch(()=>{})}catch(e){}
       };
+      const hb=setInterval(()=>{dirty=true;flush()},8000);
+      const gone=()=>{try{remove(me)}catch(e){}},back=()=>{if(!document.hidden){dirty=true;flush()}};
+      addEventListener('pagehide',gone);document.addEventListener('visibilitychange',back);
+      unsubs.push(()=>{clearInterval(hb);removeEventListener('pagehide',gone);document.removeEventListener('visibilitychange',back)});
       return {
-        peers:()=>peers,
+        peers:()=>rawPeers.filter(q=>q.sameTab||srvNow()-(Number(q.presence.t)||0)<45000),
         presence(p){
           data={...data,...p};
           for(const k of Object.keys(data)){const v=data[k];if(v==null||(typeof v==='number'&&!isFinite(v)))delete data[k]}
